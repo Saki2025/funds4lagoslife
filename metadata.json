@@ -1,0 +1,6 @@
+{
+  "name": "Funds4LagosLife",
+  "description": "A simple way to buy Lagos Life game funds.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

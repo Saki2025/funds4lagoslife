@@ -1,0 +1,63 @@
+{
+  "packages": [
+    {
+      "label": "1B",
+      "price_ngn": 100,
+      "description": "A little boost",
+      "sort_order": 1,
+      "popular": false
+    },
+    {
+      "label": "25B",
+      "price_ngn": 500,
+      "description": "A good start",
+      "sort_order": 2,
+      "popular": false
+    },
+    {
+      "label": "55B",
+      "price_ngn": 800,
+      "description": "Room to play",
+      "sort_order": 3,
+      "popular": false
+    },
+    {
+      "label": "120B",
+      "price_ngn": 1500,
+      "description": "The sweet spot",
+      "sort_order": 4,
+      "popular": true
+    },
+    {
+      "label": "200B",
+      "price_ngn": 2000,
+      "description": "Big moves",
+      "sort_order": 5,
+      "popular": false
+    },
+    {
+      "label": "500B",
+      "price_ngn": 3500,
+      "description": "The big one",
+      "sort_order": 6,
+      "popular": false
+    },
+    {
+      "label": "1.0T",
+      "price_ngn": 6000,
+      "description": "The biggest move",
+      "sort_order": 7,
+      "popular": false
+    }
+  ],
+  "quotes": [],
+  "orders": [],
+  "sellRequests": [],
+  "promoClaims": [],
+  "history": [],
+  "buyingOpen": true,
+  "buyingTargetB": 5000,
+  "buyingCycleId": 1,
+  "adminEmail": "admin@funds4lagoslife.shop",
+  "adminPasswordHash": "2ed299e17d955efa6251002e4f836a320d5132b8fde5a15f873bd072bb370739"
+}
