@@ -12,6 +12,7 @@ import {
 import {
   ADMIN_ORDER_STATUS_LABELS,
   ADMIN_SELL_STATUS_LABELS,
+  ADMIN_TICKET_STATUS_LABELS,
   formatKobo,
   formatNgn,
 } from '../lib/constants';
@@ -23,6 +24,8 @@ import {
   PromoClaimRecord,
   SellRequestRecord,
   SellStatus,
+  SupportTicketRecord,
+  TicketStatus,
   TransactionHistoryRecord,
 } from '../lib/types';
 
@@ -893,6 +896,190 @@ function AdminPromoAndHistory({ token }: { token: string }) {
   );
 }
 
+function AdminSupportTickets({ token }: { token: string }) {
+  const [tickets, setTickets] = useState<SupportTicketRecord[]>([]);
+  const [replyDrafts, setReplyDrafts] = useState<Record<string, string>>({});
+  const [statusDrafts, setStatusDrafts] = useState<Record<string, TicketStatus>>({});
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [message, setMessage] = useState('');
+
+  async function loadTickets() {
+    setLoading(true);
+    setErrorMsg('');
+    try {
+      const res = await fetch('/api/admin/tickets', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setLoading(false);
+      if (!res.ok) {
+        setErrorMsg('Could not load support tickets.');
+        return;
+      }
+      const data = (await res.json()) as SupportTicketRecord[];
+      setTickets(data);
+      setReplyDrafts(Object.fromEntries(data.map((t) => [t.id, t.admin_reply || ''])));
+      setStatusDrafts(Object.fromEntries(data.map((t) => [t.id, t.status])));
+    } catch {
+      setLoading(false);
+      setErrorMsg('Could not load support tickets.');
+    }
+  }
+
+  useEffect(() => {
+    loadTickets();
+  }, [token]);
+
+  async function saveTicket(ticket: SupportTicketRecord) {
+    setLoading(true);
+    setErrorMsg('');
+    setMessage('');
+    try {
+      const res = await fetch(`/api/admin/tickets/${encodeURIComponent(ticket.id)}`, {
+        method: 'PATCH',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          status: statusDrafts[ticket.id] || ticket.status,
+          admin_reply: replyDrafts[ticket.id] ?? '',
+        }),
+      });
+      setLoading(false);
+      if (!res.ok) {
+        setErrorMsg('Could not update support ticket.');
+        return;
+      }
+      const updated = (await res.json()) as SupportTicketRecord;
+      setTickets((prev) => prev.map((t) => (t.id === ticket.id ? updated : t)));
+      setMessage('Support ticket updated.');
+    } catch {
+      setLoading(false);
+      setErrorMsg('Could not update support ticket.');
+    }
+  }
+
+  return (
+    <section className="admin-sells" id="admin-tickets">
+      <div className="admin-list-head">
+        <div>
+          <span className="admin-eyebrow">SUPPORT DESK</span>
+          <h2>Support tickets</h2>
+          <p>Review player tickets, update their status, and post a reply visible via ticket lookup.</p>
+        </div>
+        <div className="admin-actions">
+          <button type="button" onClick={loadTickets} disabled={loading}>
+            <RefreshCw size={16} /> Refresh
+          </button>
+        </div>
+      </div>
+
+      {errorMsg && (
+        <p className="admin-error" role="alert">
+          {errorMsg}
+        </p>
+      )}
+      {message && (
+        <p className="admin-message" role="status">
+          {message}
+        </p>
+      )}
+
+      <div className="admin-orders">
+        {tickets.length ? (
+          tickets.map((ticket) => (
+            <article className="admin-order" key={ticket.id}>
+              <div className="admin-order-top">
+                <div>
+                  <span className="order-date">
+                    {new Date(ticket.created_at).toLocaleString('en-NG', {
+                      dateStyle: 'medium',
+                      timeStyle: 'short',
+                      timeZone: 'Africa/Lagos',
+                    })}{' '}
+                    WAT · {ticket.category}
+                  </span>
+                  <h3>@{ticket.username}</h3>
+                </div>
+                <span className="sell-admin-status">
+                  {ADMIN_TICKET_STATUS_LABELS[ticket.status] || ticket.status}
+                </span>
+              </div>
+
+              <div className="order-details">
+                <div>
+                  <small>CONTACT</small>
+                  <strong>{ticket.contact}</strong>
+                </div>
+                <div>
+                  <small>RELATED REF</small>
+                  <strong>{ticket.reference || 'Not provided'}</strong>
+                </div>
+                <div className="order-id">
+                  <small>TICKET ID</small>
+                  <strong>{ticket.id}</strong>
+                </div>
+                <div className="order-id">
+                  <small>MESSAGE</small>
+                  <strong>{ticket.message}</strong>
+                </div>
+              </div>
+
+              <div className="admin-ticket-reply">
+                <label>
+                  Reply to player
+                  <textarea
+                    className="ticket-textarea"
+                    rows={2}
+                    value={replyDrafts[ticket.id] ?? ''}
+                    onChange={(e) =>
+                      setReplyDrafts({ ...replyDrafts, [ticket.id]: e.target.value })
+                    }
+                    placeholder="Write a response the player can see when checking their ticket..."
+                  />
+                </label>
+
+                <div className="order-footer">
+                  <label>
+                    Status{' '}
+                    <select
+                      value={statusDrafts[ticket.id] || ticket.status}
+                      disabled={loading}
+                      onChange={(e) =>
+                        setStatusDrafts({
+                          ...statusDrafts,
+                          [ticket.id]: e.target.value as TicketStatus,
+                        })
+                      }
+                    >
+                      {Object.entries(ADMIN_TICKET_STATUS_LABELS).map(([k, label]) => (
+                        <option value={k} key={k}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="admin-save-ticket"
+                    disabled={loading}
+                    onClick={() => saveTicket(ticket)}
+                  >
+                    Save reply & status
+                  </button>
+                </div>
+              </div>
+            </article>
+          ))
+        ) : (
+          <p className="admin-empty">{loading ? 'Loading tickets...' : 'No support tickets yet.'}</p>
+        )}
+      </div>
+    </section>
+  );
+}
+
 interface AdminPageProps {
   onNavigate: (path: string) => void;
 }
@@ -1117,6 +1304,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
           <PasswordSettings token={token} />
           <ManagePackPrices token={token} />
           <AdminSellDesk token={token} />
+          <AdminSupportTickets token={token} />
           <AdminPromoAndHistory token={token} />
 
           <div className="admin-warning">
@@ -1397,10 +1585,7 @@ export function AdminPage({ onNavigate }: AdminPageProps) {
 
             <div className="admin-login-foot">
               <ShieldCheck size={16} />
-              <small>
-                Only approved accounts can access this page. Default owner login:
-                admin@funds4lagoslife.shop / lagoslife2026
-              </small>
+              <small>Only approved accounts can access this page.</small>
             </div>
           </section>
 

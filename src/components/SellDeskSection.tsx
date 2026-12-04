@@ -1,9 +1,10 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Copy, MessageCircle } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Copy, MessageCircle, Search } from 'lucide-react';
 import {
   buildWhatsAppUrl,
   cleanUsername,
   formatKobo,
+  NIGERIAN_BANKS,
   SELL_RECIPIENT_HANDLE,
   SELL_STATUS_LABELS,
   USERNAME_REGEX,
@@ -53,9 +54,25 @@ export function SellDeskSection() {
 
   const [buyingOpen, setBuyingOpen] = useState<boolean | null>(null);
   const [availabilityError, setAvailabilityError] = useState(false);
+  const [bankDropdownOpen, setBankDropdownOpen] = useState(false);
 
+  const bankPickerRef = useRef<HTMLDivElement>(null);
   const refIdRef = useRef(getStoredSellRef());
   const reqSeqRef = useRef(0);
+
+  const filteredBanks = NIGERIAN_BANKS.filter((bank) =>
+    bank.toLowerCase().includes(bankName.trim().toLowerCase())
+  );
+
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (bankPickerRef.current && !bankPickerRef.current.contains(e.target as Node)) {
+        setBankDropdownOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
 
   const parsedAmount = Number(amountInput);
   const validAmount =
@@ -501,17 +518,63 @@ export function SellDeskSection() {
                     submitting.
                   </p>
 
-                  <label>
-                    Bank name
-                    <input
-                      required
-                      maxLength={100}
-                      value={bankName}
-                      onChange={(e) => setBankName(e.target.value)}
-                      placeholder="e.g. OPay"
-                      autoComplete="off"
-                    />
-                  </label>
+                  <div className="bank-picker" ref={bankPickerRef}>
+                    <label htmlFor="sell-bank-input">Bank name</label>
+                    <div className="bank-input-wrap">
+                      <Search size={15} className="bank-search-icon" aria-hidden="true" />
+                      <input
+                        id="sell-bank-input"
+                        required
+                        maxLength={100}
+                        value={bankName}
+                        onFocus={() => setBankDropdownOpen(true)}
+                        onChange={(e) => {
+                          setBankName(e.target.value);
+                          setBankDropdownOpen(true);
+                        }}
+                        placeholder="Search or select your bank (e.g. OPay, Kuda)"
+                        autoComplete="off"
+                        role="combobox"
+                        aria-expanded={bankDropdownOpen}
+                        aria-controls="bank-options-list"
+                      />
+                      <button
+                        type="button"
+                        className="bank-toggle"
+                        aria-label={bankDropdownOpen ? 'Hide bank list' : 'Show bank list'}
+                        onClick={() => setBankDropdownOpen((prev) => !prev)}
+                      >
+                        <ChevronDown size={16} />
+                      </button>
+                    </div>
+
+                    {bankDropdownOpen && (
+                      <div className="bank-dropdown" id="bank-options-list" role="listbox">
+                        {filteredBanks.length ? (
+                          filteredBanks.map((bank) => (
+                            <button
+                              type="button"
+                              key={bank}
+                              role="option"
+                              aria-selected={bankName === bank}
+                              className={`bank-option ${bankName === bank ? 'selected' : ''}`}
+                              onClick={() => {
+                                setBankName(bank);
+                                setBankDropdownOpen(false);
+                              }}
+                            >
+                              <span>{bank}</span>
+                              {bankName === bank && <Check size={14} />}
+                            </button>
+                          ))
+                        ) : (
+                          <div className="bank-empty">
+                            No matching bank in list. You can keep typing “{bankName.trim()}”.
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
                   <label>
                     Account number

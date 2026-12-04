@@ -86,3 +86,19 @@ export interface TransactionHistoryRecord {
   previous_status: string | null;
   new_status: string;
 }
+
+export type TicketStatus = 'open' | 'in_progress' | 'resolved' | 'closed';
+
+export interface SupportTicketRecord {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  username: string;
+  category: string;
+  reference: string | null;
+  contact: string;
+  message: string;
+  status: TicketStatus;
+  admin_reply: string | null;
+}
+

@@ -1,10 +1,70 @@
-import { OrderStatus, SellStatus } from './types';
+import { OrderStatus, SellStatus, TicketStatus } from './types';
 
 export const BANK_NAME = 'KUDA BANK';
 export const BANK_ACCOUNT_NAME = 'NDUKAIHE JOSEPH CHIBUIKE';
 export const BANK_ACCOUNT_NUMBER = '2079009410';
 export const WHATSAPP_NUMBER = '234811523604';
 export const SELL_RECIPIENT_HANDLE = 'beauty0000213';
+
+export const NIGERIAN_BANKS: string[] = [
+  'OPay',
+  'Kuda Bank',
+  'PalmPay',
+  'Moniepoint MFB',
+  'Access Bank',
+  'First Bank of Nigeria',
+  'GTBank (Guaranty Trust Bank)',
+  'United Bank for Africa (UBA)',
+  'Zenith Bank',
+  'Fidelity Bank',
+  'Union Bank of Nigeria',
+  'Stanbic IBTC Bank',
+  'Sterling Bank',
+  'Wema Bank',
+  'ALAT by Wema',
+  'First City Monument Bank (FCMB)',
+  'Polaris Bank',
+  'Ecobank Nigeria',
+  'Keystone Bank',
+  'Unity Bank',
+  'Providus Bank',
+  'Globus Bank',
+  'Titan Trust Bank',
+  'Parallex Bank',
+  'SunTrust Bank',
+  'Jaiz Bank',
+  'TAJBank',
+  'Lotus Bank',
+  'VFD Microfinance Bank',
+  'Carbon',
+  'FairMoney MFB',
+  'Rubies MFB',
+  'Sparkle MFB',
+  'Paga',
+  'PocketApp (Abeg)',
+];
+
+export const TICKET_CATEGORIES: string[] = [
+  'Order delivery',
+  'Payment issue',
+  'Sell payout',
+  'Refund request',
+  'Other',
+];
+
+export const TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
+  open: 'Open · Waiting for support',
+  in_progress: 'In progress · Reviewing',
+  resolved: 'Resolved',
+  closed: 'Closed',
+};
+
+export const ADMIN_TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
+  open: 'Open',
+  in_progress: 'In progress',
+  resolved: 'Resolved',
+  closed: 'Closed',
+};
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   awaiting_transfer: 'Waiting for transfer details',
@@ -64,3 +124,4 @@ export function buildWhatsAppUrl(message?: string): string {
   if (!message) return `https://wa.me/${WHATSAPP_NUMBER}`;
   return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
 }
+

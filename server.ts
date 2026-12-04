@@ -70,12 +70,26 @@ interface StoreHistoryItem {
   new_status: string;
 }
 
+interface StoreTicket {
+  id: string;
+  created_at: string;
+  updated_at: string;
+  username: string;
+  category: string;
+  reference: string | null;
+  contact: string;
+  message: string;
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  admin_reply: string | null;
+}
+
 interface StoreData {
   packages: StorePackage[];
   quotes: StoreQuote[];
   orders: StoreOrder[];
   sellRequests: StoreSellRequest[];
   promoClaims: StorePromoClaim[];
+  supportTickets: StoreTicket[];
   history: StoreHistoryItem[];
   buyingOpen: boolean;
   buyingTargetB: number;
@@ -99,14 +113,15 @@ function hashPassword(pw: string): string {
 }
 
 function createInitialStore(): StoreData {
-  const defaultEmail = (process.env.ADMIN_EMAIL || 'admin@funds4lagoslife.shop').trim().toLowerCase();
-  const defaultPassword = process.env.ADMIN_PASSWORD || 'lagoslife2026';
+  const defaultEmail = (process.env.ADMIN_EMAIL || '4funds@admin.com').trim().toLowerCase();
+  const defaultPassword = process.env.ADMIN_PASSWORD || '4funds2026';
   return {
     packages: DEFAULT_PACKAGES,
     quotes: [],
     orders: [],
     sellRequests: [],
     promoClaims: [],
+    supportTickets: [],
     history: [],
     buyingOpen: true,
     buyingTargetB: 5000,
@@ -130,6 +145,9 @@ function readStore(): StoreData {
     const parsed = JSON.parse(raw) as StoreData;
     if (!parsed.packages || !parsed.packages.length) {
       parsed.packages = DEFAULT_PACKAGES;
+    }
+    if (!Array.isArray(parsed.supportTickets)) {
+      parsed.supportTickets = [];
     }
     return parsed;
   } catch {
@@ -801,6 +819,124 @@ async function startServer() {
     addHistory(store, 'promo_claim', claim.id, prev, status);
     writeStore(store);
     res.json({ id: claim.id, status: claim.status });
+  });
+
+  // Public Support Tickets
+  app.post('/api/tickets', (req, res) => {
+    const username = String(req.body?.username || '').trim().replace(/^@/, '');
+    const category = String(req.body?.category || '').trim().slice(0, 50) || 'Other';
+    const reference = req.body?.reference
+      ? String(req.body.reference).trim().slice(0, 100)
+      : null;
+    const contact = String(req.body?.contact || '').trim().slice(0, 120);
+    const message = String(req.body?.message || '').trim().slice(0, 1500);
+
+    if (!USERNAME_RE.test(username)) {
+      res.status(400).json({ error: 'INVALID_USERNAME' });
+      return;
+    }
+    if (contact.length < 3) {
+      res.status(400).json({ error: 'INVALID_CONTACT' });
+      return;
+    }
+    if (message.length < 5) {
+      res.status(400).json({ error: 'INVALID_MESSAGE' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const ticket: StoreTicket = {
+      id: crypto.randomUUID(),
+      created_at: now,
+      updated_at: now,
+      username,
+      category,
+      reference: reference || null,
+      contact,
+      message,
+      status: 'open',
+      admin_reply: null,
+    };
+
+    const store = readStore();
+    store.supportTickets.unshift(ticket);
+    addHistory(store, 'support_ticket', ticket.id, null, 'open');
+    writeStore(store);
+
+    res.status(201).json(ticket);
+  });
+
+  app.get('/api/tickets/:id', (req, res) => {
+    const id = String(req.params.id || '').trim();
+    if (!UUID_RE.test(id)) {
+      res.status(400).json({ error: 'INVALID_ID' });
+      return;
+    }
+    const store = readStore();
+    const ticket = store.supportTickets.find((t) => t.id.toLowerCase() === id.toLowerCase());
+    if (!ticket) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
+    res.json({
+      id: ticket.id,
+      created_at: ticket.created_at,
+      updated_at: ticket.updated_at,
+      username: ticket.username,
+      category: ticket.category,
+      reference: ticket.reference,
+      message: ticket.message,
+      status: ticket.status,
+      admin_reply: ticket.admin_reply,
+    });
+  });
+
+  // Admin Support Tickets
+  app.get('/api/admin/tickets', (req, res) => {
+    const session = getSessionFromReq(req);
+    if (!session) {
+      res.status(401).json({ error: 'UNAUTHORIZED' });
+      return;
+    }
+    const store = readStore();
+    res.json(store.supportTickets.slice(0, 500));
+  });
+
+  app.patch('/api/admin/tickets/:id', (req, res) => {
+    const session = getSessionFromReq(req);
+    if (!session) {
+      res.status(401).json({ error: 'UNAUTHORIZED' });
+      return;
+    }
+    const id = String(req.params.id || '').trim();
+    const status = String(req.body?.status || '').trim() as StoreTicket['status'];
+    const allowed: StoreTicket['status'][] = ['open', 'in_progress', 'resolved', 'closed'];
+    if (!allowed.includes(status)) {
+      res.status(400).json({ error: 'INVALID_STATUS' });
+      return;
+    }
+    const hasReply = req.body?.admin_reply !== undefined;
+    const reply = hasReply
+      ? String(req.body.admin_reply || '').trim().slice(0, 1500) || null
+      : undefined;
+
+    const store = readStore();
+    const ticket = store.supportTickets.find((t) => t.id === id);
+    if (!ticket) {
+      res.status(404).json({ error: 'NOT_FOUND' });
+      return;
+    }
+    const prev = ticket.status;
+    ticket.status = status;
+    if (reply !== undefined) {
+      ticket.admin_reply = reply;
+    }
+    ticket.updated_at = new Date().toISOString();
+    if (prev !== status) {
+      addHistory(store, 'support_ticket', ticket.id, prev, status);
+    }
+    writeStore(store);
+    res.json(ticket);
   });
 
   // Vite dev middleware vs static production serving

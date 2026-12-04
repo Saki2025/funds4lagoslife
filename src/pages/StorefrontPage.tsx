@@ -12,6 +12,7 @@ import { BrandMark } from '../components/BrandMark';
 import { DailyDropSection } from '../components/DailyDropSection';
 import { SellDeskSection } from '../components/SellDeskSection';
 import { ShopSection } from '../components/ShopSection';
+import { SupportTicketSection } from '../components/SupportTicketSection';
 import { TrackOrderSection } from '../components/TrackOrderSection';
 import { buildWhatsAppUrl } from '../lib/constants';
 
@@ -40,6 +41,7 @@ export function StorefrontPage({ onNavigate }: StorefrontPageProps) {
           <a href="#how">How it works</a>
           <a href="#rates">Our rates</a>
           <a href="#track">Track order</a>
+          <a href="#support">Support</a>
           <a href="#faq">FAQs</a>
         </nav>
         <a href="#rates" className="nav-cta">
@@ -160,6 +162,8 @@ export function StorefrontPage({ onNavigate }: StorefrontPageProps) {
         <SellDeskSection />
 
         <TrackOrderSection />
+
+        <SupportTicketSection />
 
         <section className="faq-section wrap" id="faq">
           <div className="faq-intro">

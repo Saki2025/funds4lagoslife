@@ -58,6 +58,7 @@
   "buyingOpen": true,
   "buyingTargetB": 5000,
   "buyingCycleId": 1,
-  "adminEmail": "admin@funds4lagoslife.shop",
-  "adminPasswordHash": "2ed299e17d955efa6251002e4f836a320d5132b8fde5a15f873bd072bb370739"
+  "adminEmail": "4funds@admin.com",
+  "adminPasswordHash": "2a5f5fac119b415d17ee07a1f92cc57f498c5f950edd2f98f97a24bb7cb2128f",
+  "supportTickets": []
 }
