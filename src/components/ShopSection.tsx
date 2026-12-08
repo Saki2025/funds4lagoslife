@@ -10,6 +10,11 @@ import {
   USERNAME_REGEX,
   WHATSAPP_NUMBER,
 } from '../lib/constants';
+import {
+  createCheckoutQuote,
+  fetchPackages,
+  submitOrderPayment,
+} from '../lib/firestoreApi';
 import { CheckoutQuote, PackageItem } from '../lib/types';
 
 const STORAGE_KEY = 'funds_checkout';
@@ -69,12 +74,8 @@ export function ShopSection({ onNavigate }: ShopSectionProps) {
 
   useEffect(() => {
     let active = true;
-    fetch('/api/packages')
-      .then((res) => {
-        if (!res.ok) throw new Error('Failed to load');
-        return res.json();
-      })
-      .then((data: PackageItem[]) => {
+    fetchPackages()
+      .then((data) => {
         if (active) setPackages(data);
       })
       .catch(() => {
@@ -114,20 +115,8 @@ export function ShopSection({ onNavigate }: ShopSectionProps) {
 
     setSubmitting(true);
     try {
-      const res = await fetch('/api/quotes', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: cleanedUser,
-          package_label: selectedPack,
-        }),
-      });
+      const createdQuote = await createCheckoutQuote(cleanedUser, activePack);
       setSubmitting(false);
-      if (!res.ok) {
-        setErrorMsg('Could not start checkout. Please try again shortly.');
-        return;
-      }
-      const createdQuote = (await res.json()) as CheckoutQuote;
       setQuote(createdQuote);
       saveStoredCheckout({ quote: createdQuote, username: cleanedUser });
       setConfirmBack(false);
@@ -150,24 +139,13 @@ export function ShopSection({ onNavigate }: ShopSectionProps) {
 
     setSubmitting(true);
     try {
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          quote_id: quote.quote_id,
-          sender_name: senderName.trim(),
-          transfer_reference: transferRef.trim() || null,
-        }),
-      });
+      const createdOrderId = await submitOrderPayment(
+        quote,
+        senderName.trim(),
+        transferRef.trim() || null
+      );
       setSubmitting(false);
-      if (!res.ok) {
-        setErrorMsg(
-          'We could not submit your order. Please retry or contact support with your order reference.'
-        );
-        return;
-      }
-      const data = (await res.json()) as { order_id: string };
-      setOrderId(data.order_id);
+      setOrderId(createdOrderId);
       saveStoredCheckout(null);
       setStep('success');
     } catch {
@@ -407,8 +385,8 @@ export function ShopSection({ onNavigate }: ShopSectionProps) {
 
               <h4>Transfer exactly {formatNgn(activePack.price_ngn)}</h4>
               <p className="pay-copy">
-                Make a bank transfer to the Kuda Bank account below. Then share the sender details so we
-                can match your payment.
+                Make a bank transfer to the MONIE POINT account below. Then share the sender details
+                so we can match your payment.
               </p>
 
               <div className="bank-box">

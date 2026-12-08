@@ -1,0 +1,597 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email is string &&
+         request.auth.token.email.lower() == 'saki42502@gmail.com' &&
+         request.auth.token.email_verified == true) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidUuid(id) {
+      return id is string &&
+        id.size() == 36 &&
+        id.matches('^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$');
+    }
+
+    function isValidUsername(u) {
+      return u is string &&
+        u.size() >= 2 &&
+        u.size() <= 39 &&
+        u.matches('^[A-Za-z0-9_.]{2,39}$');
+    }
+
+    function isValidPackageLabel(label) {
+      return label is string &&
+        label.size() >= 1 &&
+        label.size() <= 16 &&
+        label.matches('^[A-Za-z0-9.]{1,16}$');
+    }
+
+    function isValidDateDay(day) {
+      return day is string &&
+        day.size() == 10 &&
+        day.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidLockId(lockId) {
+      return lockId is string &&
+        lockId.size() >= 14 &&
+        lockId.size() <= 52 &&
+        lockId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}__[a-z0-9_.]{2,39}$');
+    }
+
+    function matchesPackagePrice(label, price) {
+      return (
+        exists(/databases/$(database)/documents/packages/$(label)) &&
+        get(/databases/$(database)/documents/packages/$(label)).data.price_ngn == price
+      ) || (
+        !exists(/databases/$(database)/documents/packages/$(label)) && (
+          (label == '1B' && price == 100) ||
+          (label == '25B' && price == 500) ||
+          (label == '55B' && price == 800) ||
+          (label == '120B' && price == 1500) ||
+          (label == '200B' && price == 2000) ||
+          (label == '500B' && price == 3500) ||
+          (label == '1.0T' && price == 6000)
+        )
+      );
+    }
+
+    function isBuyingCurrentlyOpen() {
+      return !exists(/databases/$(database)/documents/config/storefront) ||
+        get(/databases/$(database)/documents/config/storefront).data.buying_open == true;
+    }
+
+    function matchesCurrentCycle(cycleId) {
+      return (!exists(/databases/$(database)/documents/config/storefront) && cycleId == 1) ||
+        (exists(/databases/$(database)/documents/config/storefront) &&
+         get(/databases/$(database)/documents/config/storefront).data.buying_cycle_id == cycleId);
+    }
+
+    function activeSellRate() {
+      return (exists(/databases/$(database)/documents/config/storefront) &&
+        'rate_ngn_per_1t' in get(/databases/$(database)/documents/config/storefront).data)
+        ? get(/databases/$(database)/documents/config/storefront).data.rate_ngn_per_1t
+        : 2500;
+    }
+
+    function activeMinSellB() {
+      return (exists(/databases/$(database)/documents/config/storefront) &&
+        'min_amount_b' in get(/databases/$(database)/documents/config/storefront).data)
+        ? get(/databases/$(database)/documents/config/storefront).data.min_amount_b
+        : 300;
+    }
+
+    function matchesSellPayout(amountB, payoutKobo) {
+      return payoutKobo >= int((amountB * activeSellRate()) / 10) &&
+        payoutKobo <= int((amountB * activeSellRate() + 9) / 10);
+    }
+
+    function isPromoCurrentlyOpen() {
+      return !exists(/databases/$(database)/documents/config/storefront) ||
+        !('promo_open' in get(/databases/$(database)/documents/config/storefront).data) ||
+        get(/databases/$(database)/documents/config/storefront).data.promo_open == true ||
+        ('promo_next_drop_at' in get(/databases/$(database)/documents/config/storefront).data &&
+         get(/databases/$(database)/documents/config/storefront).data.promo_next_drop_at is timestamp &&
+         request.time >= get(/databases/$(database)/documents/config/storefront).data.promo_next_drop_at);
+    }
+
+    function isValidPackage(data) {
+      return data.keys().hasAll(['label', 'price_ngn', 'description', 'sort_order', 'popular']) &&
+        data.keys().hasOnly(['label', 'price_ngn', 'description', 'sort_order', 'popular']) &&
+        isValidPackageLabel(data.label) &&
+        data.price_ngn is int && data.price_ngn >= 1 && data.price_ngn <= 10000000 &&
+        data.description is string && data.description.size() >= 1 && data.description.size() <= 120 &&
+        data.sort_order is int && data.sort_order >= 1 && data.sort_order <= 100 &&
+        data.popular is bool;
+    }
+
+    function isValidQuote(data, quoteId) {
+      return data.keys().hasAll(['quote_id', 'username', 'package_label', 'price_ngn', 'created_at']) &&
+        data.keys().hasOnly(['quote_id', 'username', 'package_label', 'price_ngn', 'created_at']) &&
+        data.quote_id == quoteId &&
+        isValidUsername(data.username) &&
+        isValidPackageLabel(data.package_label) &&
+        data.price_ngn is int && data.price_ngn >= 1 && data.price_ngn <= 10000000 &&
+        data.created_at is timestamp;
+    }
+
+    function isValidOrder(data, orderId) {
+      return data.keys().hasAll(['id', 'created_at', 'updated_at', 'quoted_at', 'username', 'package_label', 'price_ngn', 'sender_name', 'transfer_reference', 'status']) &&
+        data.keys().hasOnly(['id', 'created_at', 'updated_at', 'quoted_at', 'username', 'package_label', 'price_ngn', 'sender_name', 'transfer_reference', 'status']) &&
+        data.id == orderId &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp &&
+        (data.quoted_at == null || (data.quoted_at is string && data.quoted_at.size() <= 40)) &&
+        isValidUsername(data.username) &&
+        isValidPackageLabel(data.package_label) &&
+        data.price_ngn is int && data.price_ngn >= 1 && data.price_ngn <= 10000000 &&
+        data.sender_name is string && data.sender_name.size() >= 2 && data.sender_name.size() <= 100 &&
+        (data.transfer_reference == null || (data.transfer_reference is string && data.transfer_reference.size() <= 100)) &&
+        data.status in ['pending_review', 'paid', 'delivered', 'cancelled', 'failed'];
+    }
+
+    function isValidOrderStatus(data, orderId) {
+      return data.keys().hasAll(['id', 'package_label', 'price_ngn', 'status', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'package_label', 'price_ngn', 'status', 'created_at', 'updated_at']) &&
+        data.id == orderId &&
+        isValidPackageLabel(data.package_label) &&
+        data.price_ngn is int && data.price_ngn >= 1 && data.price_ngn <= 10000000 &&
+        data.status in ['awaiting_transfer', 'pending_review', 'paid', 'delivered', 'cancelled', 'failed'] &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidSellRequest(data, requestId) {
+      return data.keys().hasAll(['id', 'created_at', 'updated_at', 'username', 'amount_b', 'payout_kobo', 'bank_name', 'account_number', 'account_name', 'status', 'cycle_id']) &&
+        data.keys().hasOnly(['id', 'created_at', 'updated_at', 'username', 'amount_b', 'payout_kobo', 'bank_name', 'account_number', 'account_name', 'status', 'cycle_id']) &&
+        data.id == requestId &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp &&
+        isValidUsername(data.username) &&
+        data.amount_b is int && data.amount_b >= 1 && data.amount_b <= 1000000 &&
+        data.payout_kobo is int && data.payout_kobo >= 1 &&
+        data.bank_name is string && data.bank_name.size() >= 2 && data.bank_name.size() <= 100 &&
+        data.account_number is string && data.account_number.size() == 10 && data.account_number.matches('^[0-9]{10}$') &&
+        data.account_name is string && data.account_name.size() >= 2 && data.account_name.size() <= 100 &&
+        data.status in ['awaiting_transfer', 'pending_review', 'received', 'paid', 'cancelled', 'failed'] &&
+        data.cycle_id is int && data.cycle_id >= 1;
+    }
+
+    function isValidSellStatus(data, requestId) {
+      return data.keys().hasAll(['id', 'amount_b', 'payout_kobo', 'status', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'amount_b', 'payout_kobo', 'status', 'created_at', 'updated_at']) &&
+        data.id == requestId &&
+        data.amount_b is int && data.amount_b >= 1 && data.amount_b <= 1000000 &&
+        data.payout_kobo is int && data.payout_kobo >= 1 &&
+        data.status in ['awaiting_transfer', 'pending_review', 'received', 'paid', 'cancelled', 'failed'] &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidPromoDay(data, claimDay) {
+      return data.keys().hasAll(['claim_day', 'drop1_count', 'drop2_count', 'updated_at']) &&
+        data.keys().hasOnly(['claim_day', 'drop1_count', 'drop2_count', 'updated_at']) &&
+        data.claim_day == claimDay &&
+        data.drop1_count is int && data.drop1_count >= 0 && data.drop1_count <= 5 &&
+        data.drop2_count is int && data.drop2_count >= 0 && data.drop2_count <= 5 &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidPromoClaim(data, claimId) {
+      return data.keys().hasAll(['id', 'created_at', 'updated_at', 'claim_day', 'drop_no', 'username', 'status']) &&
+        data.keys().hasOnly(['id', 'created_at', 'updated_at', 'claim_day', 'drop_no', 'username', 'status']) &&
+        data.id == claimId &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp &&
+        isValidDateDay(data.claim_day) &&
+        data.drop_no in [1, 2] &&
+        isValidUsername(data.username) &&
+        data.status in ['pending', 'delivered', 'failed'];
+    }
+
+    function isValidSupportTicket(data, ticketId) {
+      return data.keys().hasAll(['id', 'created_at', 'updated_at', 'username', 'category', 'reference', 'contact', 'message', 'status', 'admin_reply']) &&
+        data.keys().hasOnly(['id', 'created_at', 'updated_at', 'username', 'category', 'reference', 'contact', 'message', 'status', 'admin_reply']) &&
+        data.id == ticketId &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp &&
+        isValidUsername(data.username) &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 50 &&
+        (data.reference == null || (data.reference is string && data.reference.size() <= 100)) &&
+        data.contact is string && data.contact.size() >= 3 && data.contact.size() <= 120 &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 1500 &&
+        data.status in ['open', 'in_progress', 'resolved', 'closed'] &&
+        (data.admin_reply == null || (data.admin_reply is string && data.admin_reply.size() <= 1500));
+    }
+
+    function isValidTicketStatus(data, ticketId) {
+      return data.keys().hasAll(['id', 'created_at', 'updated_at', 'username', 'category', 'reference', 'message', 'status', 'admin_reply']) &&
+        data.keys().hasOnly(['id', 'created_at', 'updated_at', 'username', 'category', 'reference', 'message', 'status', 'admin_reply']) &&
+        data.id == ticketId &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp &&
+        isValidUsername(data.username) &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 50 &&
+        (data.reference == null || (data.reference is string && data.reference.size() <= 100)) &&
+        data.message is string && data.message.size() >= 5 && data.message.size() <= 1500 &&
+        data.status in ['open', 'in_progress', 'resolved', 'closed'] &&
+        (data.admin_reply == null || (data.admin_reply is string && data.admin_reply.size() <= 1500));
+    }
+
+    function isValidHistoryItem(data, historyId) {
+      return data.keys().hasAll(['id', 'created_at', 'category', 'reference', 'previous_status', 'new_status']) &&
+        data.keys().hasOnly(['id', 'created_at', 'category', 'reference', 'previous_status', 'new_status']) &&
+        data.id == historyId &&
+        data.created_at is timestamp &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 100 &&
+        (data.previous_status == null || (data.previous_status is string && data.previous_status.size() <= 40)) &&
+        data.new_status is string && data.new_status.size() >= 1 && data.new_status.size() <= 40;
+    }
+
+    function isValidTicketMessage(data, ticketId, messageId) {
+      return data.keys().hasAll(['id', 'ticket_id', 'sender', 'text', 'created_at']) &&
+        data.keys().hasOnly(['id', 'ticket_id', 'sender', 'text', 'created_at']) &&
+        data.id == messageId &&
+        data.ticket_id == ticketId &&
+        data.sender in ['admin', 'player'] &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
+        data.created_at is timestamp;
+    }
+
+    function isValidStorefrontConfig(data) {
+      return data.keys().hasAll(['buying_open', 'buying_cycle_id', 'rate_ngn_per_1t', 'min_amount_b', 'recipient_handle', 'status_note', 'updated_at']) &&
+        data.keys().hasOnly(['buying_open', 'buying_cycle_id', 'rate_ngn_per_1t', 'min_amount_b', 'recipient_handle', 'status_note', 'promo_open', 'promo_force_open', 'promo_drop1_hour', 'promo_drop2_hour', 'promo_next_drop_at', 'updated_at']) &&
+        data.buying_open is bool &&
+        data.buying_cycle_id is int && data.buying_cycle_id >= 1 &&
+        data.rate_ngn_per_1t is int && data.rate_ngn_per_1t >= 100 && data.rate_ngn_per_1t <= 1000000 &&
+        data.min_amount_b is int && data.min_amount_b >= 1 && data.min_amount_b <= 100000 &&
+        isValidUsername(data.recipient_handle) &&
+        data.status_note is string && data.status_note.size() <= 200 &&
+        (!('promo_open' in data) || data.promo_open is bool) &&
+        (!('promo_force_open' in data) || data.promo_force_open is bool) &&
+        (!('promo_drop1_hour' in data) || (data.promo_drop1_hour is int && data.promo_drop1_hour >= 0 && data.promo_drop1_hour <= 23)) &&
+        (!('promo_drop2_hour' in data) || (data.promo_drop2_hour is int && data.promo_drop2_hour >= 0 && data.promo_drop2_hour <= 23)) &&
+        (!('promo_next_drop_at' in data) || data.promo_next_drop_at == null || data.promo_next_drop_at is timestamp) &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidAdminTargetConfig(data) {
+      return data.keys().hasAll(['buying_open', 'target_b', 'buying_cycle_id', 'rate_ngn_per_1t', 'min_amount_b', 'recipient_handle', 'status_note', 'updated_at']) &&
+        data.keys().hasOnly(['buying_open', 'target_b', 'buying_cycle_id', 'rate_ngn_per_1t', 'min_amount_b', 'recipient_handle', 'status_note', 'promo_open', 'promo_force_open', 'promo_drop1_hour', 'promo_drop2_hour', 'promo_next_drop_at', 'updated_at']) &&
+        data.buying_open is bool &&
+        data.target_b is int && data.target_b >= 300 && data.target_b <= 1000000000 &&
+        data.buying_cycle_id is int && data.buying_cycle_id >= 1 &&
+        data.rate_ngn_per_1t is int && data.rate_ngn_per_1t >= 100 && data.rate_ngn_per_1t <= 1000000 &&
+        data.min_amount_b is int && data.min_amount_b >= 1 && data.min_amount_b <= 100000 &&
+        isValidUsername(data.recipient_handle) &&
+        data.status_note is string && data.status_note.size() <= 200 &&
+        (!('promo_open' in data) || data.promo_open is bool) &&
+        (!('promo_force_open' in data) || data.promo_force_open is bool) &&
+        (!('promo_drop1_hour' in data) || (data.promo_drop1_hour is int && data.promo_drop1_hour >= 0 && data.promo_drop1_hour <= 23)) &&
+        (!('promo_drop2_hour' in data) || (data.promo_drop2_hour is int && data.promo_drop2_hour >= 0 && data.promo_drop2_hour <= 23)) &&
+        (!('promo_next_drop_at' in data) || data.promo_next_drop_at == null || data.promo_next_drop_at is timestamp) &&
+        data.updated_at is timestamp;
+    }
+
+    function isValidAnnouncement(data, announcementId) {
+      return data.keys().hasAll(['id', 'title', 'body', 'category', 'active', 'created_at', 'updated_at']) &&
+        data.keys().hasOnly(['id', 'title', 'body', 'category', 'active', 'created_at', 'updated_at']) &&
+        data.id == announcementId &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 100 &&
+        data.body is string && data.body.size() >= 2 && data.body.size() <= 500 &&
+        data.category in ['update', 'promo', 'rates', 'alert'] &&
+        data.active is bool &&
+        data.created_at is timestamp &&
+        data.updated_at is timestamp;
+    }
+
+    // Storefront packages catalog (public catalog, admin writes)
+    match /packages/{label} {
+      allow get: if isValidPackageLabel(label);
+      allow list: if resource.data.sort_order >= 0 || isAdmin();
+      allow create: if isAdmin() && isValidPackage(incoming()) && incoming().label == label;
+      allow update: if isAdmin() && isValidPackage(incoming()) && incoming().label == existing().label;
+      allow delete: if isAdmin();
+    }
+
+    // Storefront & Admin target configuration
+    match /config/{docId} {
+      allow get: if docId == 'storefront' || isAdmin();
+      allow list: if isAdmin();
+      allow create, update: if isAdmin() && (
+        (docId == 'storefront' && isValidStorefrontConfig(incoming()) && incoming().updated_at == request.time) ||
+        (docId == 'admin_target' && isValidAdminTargetConfig(incoming()) && incoming().updated_at == request.time)
+      );
+    }
+
+    // Quotes (admin-only reads/deletes; buyer creates with catalog price match + atomic order_status)
+    match /quotes/{quoteId} {
+      allow read: if isAdmin();
+      allow create: if isValidUuid(quoteId) &&
+        isValidQuote(incoming(), quoteId) &&
+        incoming().created_at == request.time &&
+        matchesPackagePrice(incoming().package_label, incoming().price_ngn) &&
+        getAfter(/databases/$(database)/documents/order_status/$(quoteId)).data.status == 'awaiting_transfer';
+      allow delete: if isAdmin() && isValidUuid(quoteId);
+    }
+
+    // Orders (admin-only reads/updates/deletes; buyer creates from valid quote + atomic order_status update)
+    match /orders/{orderId} {
+      allow read: if isAdmin();
+      allow create: if isValidUuid(orderId) &&
+        isValidOrder(incoming(), orderId) &&
+        incoming().status == 'pending_review' &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time &&
+        exists(/databases/$(database)/documents/quotes/$(orderId)) &&
+        get(/databases/$(database)/documents/quotes/$(orderId)).data.package_label == incoming().package_label &&
+        get(/databases/$(database)/documents/quotes/$(orderId)).data.price_ngn == incoming().price_ngn &&
+        get(/databases/$(database)/documents/quotes/$(orderId)).data.username == incoming().username &&
+        getAfter(/databases/$(database)/documents/order_status/$(orderId)).data.status == 'pending_review';
+      allow update: if isAdmin() &&
+        isValidOrder(incoming(), orderId) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']);
+      allow delete: if isAdmin() && isValidUuid(orderId);
+    }
+
+    // Public PII-free order tracking status (get by exact UUID only; admin can delete)
+    match /order_status/{orderId} {
+      allow get: if isValidUuid(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidUuid(orderId) &&
+        isValidOrderStatus(incoming(), orderId) &&
+        incoming().status == 'awaiting_transfer' &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time &&
+        existsAfter(/databases/$(database)/documents/quotes/$(orderId));
+      allow update: if isValidUuid(orderId) &&
+        isValidOrderStatus(incoming(), orderId) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at'])) ||
+          (existing().status == 'awaiting_transfer' &&
+            incoming().status == 'pending_review' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']) &&
+            existsAfter(/databases/$(database)/documents/orders/$(orderId)))
+        );
+      allow delete: if isAdmin() && isValidUuid(orderId);
+    }
+
+    // Sell requests (bank PII; admin-only reads)
+    match /sell_requests/{requestId} {
+      allow read: if isAdmin();
+      allow create: if isValidUuid(requestId) &&
+        isValidSellRequest(incoming(), requestId) &&
+        incoming().amount_b >= activeMinSellB() &&
+        matchesSellPayout(incoming().amount_b, incoming().payout_kobo) &&
+        incoming().status == 'awaiting_transfer' &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time &&
+        isBuyingCurrentlyOpen() &&
+        matchesCurrentCycle(incoming().cycle_id) &&
+        getAfter(/databases/$(database)/documents/sell_status/$(requestId)).data.status == 'awaiting_transfer';
+      allow update: if isValidUuid(requestId) &&
+        isValidSellRequest(incoming(), requestId) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at'])) ||
+          (existing().status == 'awaiting_transfer' &&
+            incoming().status == 'pending_review' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']) &&
+            getAfter(/databases/$(database)/documents/sell_status/$(requestId)).data.status == 'pending_review')
+        );
+      allow delete: if isAdmin() && isValidUuid(requestId);
+    }
+
+    // Public PII-free sell tracking status (get by exact UUID only; admin can delete)
+    match /sell_status/{requestId} {
+      allow get: if isValidUuid(requestId);
+      allow list: if isAdmin();
+      allow create: if isValidUuid(requestId) &&
+        isValidSellStatus(incoming(), requestId) &&
+        incoming().amount_b >= activeMinSellB() &&
+        matchesSellPayout(incoming().amount_b, incoming().payout_kobo) &&
+        incoming().status == 'awaiting_transfer' &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time &&
+        existsAfter(/databases/$(database)/documents/sell_requests/$(requestId));
+      allow update: if isValidUuid(requestId) &&
+        isValidSellStatus(incoming(), requestId) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at'])) ||
+          (existing().status == 'awaiting_transfer' &&
+            incoming().status == 'pending_review' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']) &&
+            getAfter(/databases/$(database)/documents/sell_requests/$(requestId)).data.status == 'pending_review')
+        );
+      allow delete: if isAdmin() && isValidUuid(requestId);
+    }
+
+    // Daily drop counter per day
+    match /promo_days/{claimDay} {
+      allow get: if isValidDateDay(claimDay);
+      allow list: if isAdmin();
+      allow create: if isValidDateDay(claimDay) &&
+        isValidPromoDay(incoming(), claimDay) &&
+        isPromoCurrentlyOpen() &&
+        incoming().updated_at == request.time &&
+        ((incoming().drop1_count == 1 && incoming().drop2_count == 0) ||
+         (incoming().drop1_count == 0 && incoming().drop2_count == 1));
+      allow update: if isValidDateDay(claimDay) &&
+        isValidPromoDay(incoming(), claimDay) &&
+        ((isAdmin() && incoming().updated_at == request.time) ||
+         (isPromoCurrentlyOpen() &&
+          incoming().claim_day == existing().claim_day &&
+          incoming().updated_at == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['drop1_count', 'drop2_count', 'updated_at']) && (
+            (incoming().drop1_count == existing().drop1_count + 1 && incoming().drop2_count == existing().drop2_count) ||
+            (incoming().drop2_count == existing().drop2_count + 1 && incoming().drop1_count == existing().drop1_count)
+          )));
+      allow delete: if isAdmin() && isValidDateDay(claimDay);
+    }
+
+    // Daily drop per-username uniqueness lock
+    match /promo_locks/{lockId} {
+      allow read: if isAdmin();
+      allow create: if isValidLockId(lockId) &&
+        isPromoCurrentlyOpen() &&
+        incoming().keys().hasAll(['claim_day', 'claim_id', 'created_at']) &&
+        incoming().keys().hasOnly(['claim_day', 'claim_id', 'created_at']) &&
+        isValidDateDay(incoming().claim_day) &&
+        isValidUuid(incoming().claim_id) &&
+        incoming().created_at == request.time &&
+        existsAfter(/databases/$(database)/documents/promo_claims/$(incoming().claim_id));
+      allow delete: if isAdmin();
+    }
+
+    // Daily drop claims (admin-only read/delete)
+    match /promo_claims/{claimId} {
+      allow read: if isAdmin();
+      allow create: if isValidUuid(claimId) &&
+        isValidPromoClaim(incoming(), claimId) &&
+        isPromoCurrentlyOpen() &&
+        incoming().status == 'pending' &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time &&
+        existsAfter(/databases/$(database)/documents/promo_days/$(incoming().claim_day)) &&
+        existsAfter(/databases/$(database)/documents/promo_locks/$(incoming().claim_day + '__' + incoming().username.lower()));
+      allow update: if isAdmin() &&
+        isValidPromoClaim(incoming(), claimId) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updated_at']);
+      allow delete: if isAdmin() && isValidUuid(claimId);
+    }
+
+    // Support tickets (contact PII; admin-only read)
+    match /support_tickets/{ticketId} {
+      allow read: if isAdmin();
+      allow create: if isValidUuid(ticketId) &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        incoming().status == 'open' &&
+        incoming().admin_reply == null &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time &&
+        getAfter(/databases/$(database)/documents/ticket_status/$(ticketId)).data.status == 'open';
+      allow update: if isAdmin() &&
+        isValidSupportTicket(incoming(), ticketId) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'admin_reply', 'updated_at']);
+      allow delete: if isAdmin() && isValidUuid(ticketId);
+    }
+
+    // Public ticket lookup status & reply (no contact PII; get by exact UUID only)
+    match /ticket_status/{ticketId} {
+      allow get: if isValidUuid(ticketId);
+      allow list: if isAdmin();
+      allow create: if isValidUuid(ticketId) &&
+        isValidTicketStatus(incoming(), ticketId) &&
+        incoming().status == 'open' &&
+        incoming().admin_reply == null &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time &&
+        existsAfter(/databases/$(database)/documents/support_tickets/$(ticketId));
+      allow update: if isValidUuid(ticketId) &&
+        isValidTicketStatus(incoming(), ticketId) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'admin_reply', 'updated_at'])) ||
+          (existing().status != 'closed' &&
+            incoming().status == existing().status &&
+            incoming().admin_reply == existing().admin_reply &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['updated_at']))
+        );
+      allow delete: if isAdmin() && isValidUuid(ticketId);
+
+      // Ticket conversation messages subcollection (PII-free)
+      match /messages/{messageId} {
+        allow get: if isValidUuid(ticketId) && isValidUuid(messageId) &&
+          (isAdmin() || exists(/databases/$(database)/documents/ticket_status/$(ticketId)));
+        allow list: if isValidUuid(ticketId) &&
+          (isAdmin() || (resource.data.ticket_id == ticketId && exists(/databases/$(database)/documents/ticket_status/$(ticketId))));
+        allow create: if isValidUuid(ticketId) &&
+          isValidUuid(messageId) &&
+          isValidTicketMessage(incoming(), ticketId, messageId) &&
+          incoming().created_at == request.time &&
+          exists(/databases/$(database)/documents/ticket_status/$(ticketId)) && (
+            (incoming().sender == 'admin' && isAdmin()) ||
+            (incoming().sender == 'player' &&
+              get(/databases/$(database)/documents/ticket_status/$(ticketId)).data.status != 'closed')
+          );
+        allow delete: if isAdmin() && isValidUuid(ticketId) && isValidUuid(messageId);
+      }
+    }
+
+    // Admin history audit log
+    match /history/{historyId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() &&
+        isValidUuid(historyId) &&
+        isValidHistoryItem(incoming(), historyId) &&
+        incoming().created_at == request.time;
+    }
+
+    // Admin user markers
+    match /admins/{uid} {
+      allow get: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow list: if isAdmin();
+    }
+
+    // Website broadcast notifications (active notices public read, admin write/delete)
+    match /announcements/{announcementId} {
+      allow get: if isValidUuid(announcementId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isAdmin() &&
+        isValidUuid(announcementId) &&
+        isValidAnnouncement(incoming(), announcementId) &&
+        incoming().created_at == request.time &&
+        incoming().updated_at == request.time;
+      allow update: if isAdmin() &&
+        isValidUuid(announcementId) &&
+        isValidAnnouncement(incoming(), announcementId) &&
+        incoming().id == existing().id &&
+        incoming().created_at == existing().created_at &&
+        incoming().updated_at == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['active', 'title', 'body', 'category', 'updated_at']);
+      allow delete: if isAdmin() && isValidUuid(announcementId);
+    }
+
+    // Health check document
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { formatNgn, ORDER_STATUS_LABELS, UUID_REGEX } from '../lib/constants';
+import { trackOrderStatus } from '../lib/firestoreApi';
 import { OrderStatus } from '../lib/types';
 
 interface TrackResult {
@@ -28,17 +29,12 @@ export function TrackOrderSection() {
 
     setLoading(true);
     try {
-      const res = await fetch(`/api/orders/${encodeURIComponent(trimmed)}`);
+      const data = await trackOrderStatus(trimmed);
       setLoading(false);
-      if (res.status === 404) {
+      if (!data) {
         setErrorMsg('No order found. Check the reference and try again.');
         return;
       }
-      if (!res.ok) {
-        setErrorMsg('Could not check this order. Please try again.');
-        return;
-      }
-      const data = (await res.json()) as TrackResult;
       setResult(data);
     } catch {
       setLoading(false);

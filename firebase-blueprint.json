@@ -1,0 +1,746 @@
+{
+  "entities": {
+    "PackageItem": {
+      "title": "PackageItem",
+      "description": "A Lagos Life game funds package offered in the shop.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[A-Za-z0-9.]{1,16}$"
+        },
+        "price_ngn": {
+          "type": "integer",
+          "description": "Price in whole Nigerian Naira."
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sort_order": {
+          "type": "integer"
+        },
+        "popular": {
+          "type": "boolean"
+        }
+      },
+      "required": ["label", "price_ngn", "description", "sort_order", "popular"]
+    },
+    "StorefrontConfig": {
+      "title": "StorefrontConfig",
+      "description": "Public sell desk availability, rate, minimum amount, and recipient configuration.",
+      "type": "object",
+      "properties": {
+        "buying_open": {
+          "type": "boolean"
+        },
+        "buying_cycle_id": {
+          "type": "integer"
+        },
+        "rate_ngn_per_1t": {
+          "type": "integer"
+        },
+        "min_amount_b": {
+          "type": "integer"
+        },
+        "recipient_handle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 39,
+          "pattern": "^[A-Za-z0-9_.]{2,39}$"
+        },
+        "status_note": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "promo_open": {
+          "type": "boolean"
+        },
+        "promo_force_open": {
+          "type": "boolean"
+        },
+        "promo_drop1_hour": {
+          "type": "integer"
+        },
+        "promo_drop2_hour": {
+          "type": "integer"
+        },
+        "promo_next_drop_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["buying_open", "buying_cycle_id", "rate_ngn_per_1t", "min_amount_b", "recipient_handle", "status_note", "updated_at"]
+    },
+    "AdminTargetConfig": {
+      "title": "AdminTargetConfig",
+      "description": "Admin buying target, sell desk, and daily drop configuration.",
+      "type": "object",
+      "properties": {
+        "buying_open": {
+          "type": "boolean"
+        },
+        "target_b": {
+          "type": "integer"
+        },
+        "buying_cycle_id": {
+          "type": "integer"
+        },
+        "rate_ngn_per_1t": {
+          "type": "integer"
+        },
+        "min_amount_b": {
+          "type": "integer"
+        },
+        "recipient_handle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 39,
+          "pattern": "^[A-Za-z0-9_.]{2,39}$"
+        },
+        "status_note": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "promo_open": {
+          "type": "boolean"
+        },
+        "promo_force_open": {
+          "type": "boolean"
+        },
+        "promo_drop1_hour": {
+          "type": "integer"
+        },
+        "promo_drop2_hour": {
+          "type": "integer"
+        },
+        "promo_next_drop_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["buying_open", "target_b", "buying_cycle_id", "rate_ngn_per_1t", "min_amount_b", "recipient_handle", "status_note", "updated_at"]
+    },
+    "Quote": {
+      "title": "Quote",
+      "description": "A locked checkout quote created before bank transfer.",
+      "type": "object",
+      "properties": {
+        "quote_id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 39,
+          "pattern": "^[A-Za-z0-9_.]{2,39}$"
+        },
+        "package_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[A-Za-z0-9.]{1,16}$"
+        },
+        "price_ngn": {
+          "type": "integer"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["quote_id", "username", "package_label", "price_ngn", "created_at"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "A submitted buy order with sender payment verification details (admin-only read).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "quoted_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 39,
+          "pattern": "^[A-Za-z0-9_.]{2,39}$"
+        },
+        "package_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[A-Za-z0-9.]{1,16}$"
+        },
+        "price_ngn": {
+          "type": "integer"
+        },
+        "sender_name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "transfer_reference": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending_review", "paid", "delivered", "cancelled", "failed"]
+        }
+      },
+      "required": ["id", "created_at", "updated_at", "quoted_at", "username", "package_label", "price_ngn", "sender_name", "transfer_reference", "status"]
+    },
+    "OrderStatusRecord": {
+      "title": "OrderStatusRecord",
+      "description": "PII-free order tracking record queried by exact order UUID.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "package_label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16,
+          "pattern": "^[A-Za-z0-9.]{1,16}$"
+        },
+        "price_ngn": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["awaiting_transfer", "pending_review", "paid", "delivered", "cancelled", "failed"]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "package_label", "price_ngn", "status", "created_at", "updated_at"]
+    },
+    "SellRequest": {
+      "title": "SellRequest",
+      "description": "Seller payout request containing bank account details (admin-only read).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 39,
+          "pattern": "^[A-Za-z0-9_.]{2,39}$"
+        },
+        "amount_b": {
+          "type": "integer"
+        },
+        "payout_kobo": {
+          "type": "integer"
+        },
+        "bank_name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "account_number": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{10}$"
+        },
+        "account_name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": ["awaiting_transfer", "pending_review", "received", "paid", "cancelled", "failed"]
+        },
+        "cycle_id": {
+          "type": "integer"
+        }
+      },
+      "required": ["id", "created_at", "updated_at", "username", "amount_b", "payout_kobo", "bank_name", "account_number", "account_name", "status", "cycle_id"]
+    },
+    "SellStatusRecord": {
+      "title": "SellStatusRecord",
+      "description": "PII-free sell request tracking record queried by exact sell reference UUID.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "amount_b": {
+          "type": "integer"
+        },
+        "payout_kobo": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["awaiting_transfer", "pending_review", "received", "paid", "cancelled", "failed"]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "amount_b", "payout_kobo", "status", "created_at", "updated_at"]
+    },
+    "PromoDay": {
+      "title": "PromoDay",
+      "description": "Daily Drop spot counter per WAT calendar day.",
+      "type": "object",
+      "properties": {
+        "claim_day": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "drop1_count": {
+          "type": "integer"
+        },
+        "drop2_count": {
+          "type": "integer"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["claim_day", "drop1_count", "drop2_count", "updated_at"]
+    },
+    "PromoLock": {
+      "title": "PromoLock",
+      "description": "Unique daily claim guard keyed by YYYY-MM-DD__lowercased_username.",
+      "type": "object",
+      "properties": {
+        "claim_day": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "claim_id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["claim_day", "claim_id", "created_at"]
+    },
+    "PromoClaim": {
+      "title": "PromoClaim",
+      "description": "Daily 20M drop claim record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "claim_day": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "drop_no": {
+          "type": "integer"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 39,
+          "pattern": "^[A-Za-z0-9_.]{2,39}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "delivered", "failed"]
+        }
+      },
+      "required": ["id", "created_at", "updated_at", "claim_day", "drop_no", "username", "status"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Support ticket with private player contact field (admin-only read).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 39,
+          "pattern": "^[A-Za-z0-9_.]{2,39}$"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "contact": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "in_progress", "resolved", "closed"]
+        },
+        "admin_reply": {
+          "type": "string",
+          "maxLength": 1500
+        }
+      },
+      "required": ["id", "created_at", "updated_at", "username", "category", "reference", "contact", "message", "status", "admin_reply"]
+    },
+    "TicketStatusRecord": {
+      "title": "TicketStatusRecord",
+      "description": "Support ticket status & reply lookup record without contact PII.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 39,
+          "pattern": "^[A-Za-z0-9_.]{2,39}$"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 50
+        },
+        "reference": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "message": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 1500
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "in_progress", "resolved", "closed"]
+        },
+        "admin_reply": {
+          "type": "string",
+          "maxLength": 1500
+        }
+      },
+      "required": ["id", "created_at", "updated_at", "username", "category", "reference", "message", "status", "admin_reply"]
+    },
+    "TicketMessage": {
+      "title": "TicketMessage",
+      "description": "A message inside a support ticket conversation thread.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "ticket_id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "sender": {
+          "type": "string",
+          "enum": ["admin", "player"]
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ticket_id", "sender", "text", "created_at"]
+    },
+    "TransactionHistoryItem": {
+      "title": "TransactionHistoryItem",
+      "description": "Audit log of manual status updates by admins.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "previous_status": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "new_status": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
+      },
+      "required": ["id", "created_at", "category", "reference", "previous_status", "new_status"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Approved admin marker keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "created_at"]
+    },
+    "Announcement": {
+      "title": "Announcement",
+      "description": "Broadcast website notification message sent by an admin to opted-in visitors.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "body": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "enum": ["update", "promo", "rates", "alert"]
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "title", "body", "category", "active", "created_at", "updated_at"]
+    },
+    "ConnectionTest": {
+      "title": "ConnectionTest",
+      "description": "Health check document.",
+      "type": "object",
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "firestore": {
+    "/packages/{label}": {
+      "schema": { "$ref": "#/entities/PackageItem" },
+      "description": "Storefront game funds pack catalog."
+    },
+    "/config/{docId}": {
+      "schema": { "$ref": "#/entities/StorefrontConfig" },
+      "description": "Storefront availability and admin buying target configuration."
+    },
+    "/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/Quote" },
+      "description": "Checkout quotes created prior to payment submission."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Submitted orders with sender payment details (admin-only read)."
+    },
+    "/order_status/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderStatusRecord" },
+      "description": "PII-free order tracking records read by exact UUID."
+    },
+    "/sell_requests/{requestId}": {
+      "schema": { "$ref": "#/entities/SellRequest" },
+      "description": "Seller bank payout requests (admin-only read)."
+    },
+    "/sell_status/{requestId}": {
+      "schema": { "$ref": "#/entities/SellStatusRecord" },
+      "description": "PII-free sell request tracking records read by exact UUID."
+    },
+    "/promo_days/{claimDay}": {
+      "schema": { "$ref": "#/entities/PromoDay" },
+      "description": "Daily Drop spot counters keyed by WAT YYYY-MM-DD."
+    },
+    "/promo_locks/{lockId}": {
+      "schema": { "$ref": "#/entities/PromoLock" },
+      "description": "Uniqueness lock per username per day for Daily Drop."
+    },
+    "/promo_claims/{claimId}": {
+      "schema": { "$ref": "#/entities/PromoClaim" },
+      "description": "Daily Drop claim records (admin-only read)."
+    },
+    "/support_tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportTicket" },
+      "description": "Player support tickets containing contact PII (admin-only read)."
+    },
+    "/ticket_status/{ticketId}": {
+      "schema": { "$ref": "#/entities/TicketStatusRecord" },
+      "description": "Support ticket status & admin reply lookup without contact PII."
+    },
+    "/ticket_status/{ticketId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/TicketMessage" },
+      "description": "PII-free conversation messages for a support ticket."
+    },
+    "/history/{historyId}": {
+      "schema": { "$ref": "#/entities/TransactionHistoryItem" },
+      "description": "Admin manual status change audit log."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Approved admin user markers."
+    },
+    "/announcements/{announcementId}": {
+      "schema": { "$ref": "#/entities/Announcement" },
+      "description": "Website broadcast notifications sent by admins."
+    },
+    "/test/{docId}": {
+      "schema": { "$ref": "#/entities/ConnectionTest" },
+      "description": "Startup Firestore server connectivity check."
+    }
+  }
+}

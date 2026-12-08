@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { ArrowRight, Check, Copy, LifeBuoy, MessageCircle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { ArrowRight, Check, Copy, LifeBuoy, MessageCircle, Send } from 'lucide-react';
 import {
   buildWhatsAppUrl,
   cleanUsername,
@@ -8,7 +8,13 @@ import {
   USERNAME_REGEX,
   UUID_REGEX,
 } from '../lib/constants';
-import { SupportTicketRecord } from '../lib/types';
+import {
+  createSupportTicket,
+  lookupSupportTicket,
+  sendPlayerTicketMessage,
+  subscribeTicketMessages,
+} from '../lib/firestoreApi';
+import { SupportTicketRecord, TicketMessageRecord } from '../lib/types';
 
 export function SupportTicketSection() {
   const [username, setUsername] = useState('');
@@ -26,6 +32,24 @@ export function SupportTicketSection() {
   const [lookupResult, setLookupResult] = useState<SupportTicketRecord | null>(null);
   const [lookupError, setLookupError] = useState('');
   const [checking, setChecking] = useState(false);
+
+  const [ticketMessages, setTicketMessages] = useState<TicketMessageRecord[]>([]);
+  const [playerReply, setPlayerReply] = useState('');
+  const [sendingReply, setSendingReply] = useState(false);
+  const [replyError, setReplyError] = useState('');
+  const [replyNotice, setReplyNotice] = useState('');
+
+  useEffect(() => {
+    const ticketId = lookupResult?.id;
+    if (!ticketId) {
+      setTicketMessages([]);
+      return;
+    }
+    const unsub = subscribeTicketMessages(ticketId, (msgs) => {
+      setTicketMessages(msgs);
+    });
+    return () => unsub();
+  }, [lookupResult?.id]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -47,25 +71,18 @@ export function SupportTicketSection() {
 
     setSubmitting(true);
     try {
-      const res = await fetch('/api/tickets', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          username: cleanedUser,
-          category,
-          reference: reference.trim() || null,
-          contact: contact.trim(),
-          message: message.trim(),
-        }),
+      const ticket = await createSupportTicket({
+        username: cleanedUser,
+        category,
+        reference: reference.trim() || null,
+        contact: contact.trim(),
+        message: message.trim(),
       });
       setSubmitting(false);
-      if (!res.ok) {
-        setErrorMsg('Could not submit your support ticket. Please check your details and try again.');
-        return;
-      }
-      const ticket = (await res.json()) as SupportTicketRecord;
       setCreatedTicket(ticket);
       setLookupInput(ticket.id);
+      setLookupResult(ticket);
+      setLookupError('');
       setUsername('');
       setReference('');
       setContact('');
@@ -80,6 +97,8 @@ export function SupportTicketSection() {
     e.preventDefault();
     setLookupResult(null);
     setLookupError('');
+    setReplyError('');
+    setReplyNotice('');
 
     const trimmed = lookupInput.trim();
     if (!UUID_REGEX.test(trimmed)) {
@@ -89,21 +108,41 @@ export function SupportTicketSection() {
 
     setChecking(true);
     try {
-      const res = await fetch(`/api/tickets/${encodeURIComponent(trimmed)}`);
+      const data = await lookupSupportTicket(trimmed);
       setChecking(false);
-      if (res.status === 404) {
+      if (!data) {
         setLookupError('No support ticket found for that reference.');
         return;
       }
-      if (!res.ok) {
-        setLookupError('Could not check this ticket. Please try again.');
-        return;
-      }
-      const data = (await res.json()) as SupportTicketRecord;
       setLookupResult(data);
     } catch {
       setChecking(false);
       setLookupError('Could not check this ticket. Please try again.');
+    }
+  }
+
+  async function handleSendPlayerReply(e: React.FormEvent) {
+    e.preventDefault();
+    if (!lookupResult) return;
+    const clean = playerReply.trim();
+    if (clean.length < 2) {
+      setReplyError('Enter a message before sending.');
+      return;
+    }
+
+    setSendingReply(true);
+    setReplyError('');
+    setReplyNotice('');
+    try {
+      await sendPlayerTicketMessage(lookupResult.id, clean);
+      setPlayerReply('');
+      setReplyNotice('Message sent to support.');
+      const refreshed = await lookupSupportTicket(lookupResult.id).catch(() => null);
+      if (refreshed) setLookupResult(refreshed);
+    } catch {
+      setReplyError('Could not send your message. Please try again.');
+    } finally {
+      setSendingReply(false);
     }
   }
 
@@ -130,24 +169,26 @@ export function SupportTicketSection() {
           </h2>
           <p>
             Open a support ticket below and save your ticket reference. You can check replies and
-            updates right here anytime, or message us directly on WhatsApp.
+            send follow-up messages right here anytime, or message us directly on WhatsApp.
           </p>
 
-          <form className="ticket-lookup" onSubmit={handleLookup}>
-            <label htmlFor="ticket-lookup-input">Check an existing ticket</label>
-            <div className="tracking-row">
-              <input
-                id="ticket-lookup-input"
-                value={lookupInput}
-                onChange={(e) => setLookupInput(e.target.value)}
-                placeholder="Paste your ticket reference"
-                autoComplete="off"
-                required
-              />
-              <button className="button primary" disabled={checking} type="submit">
-                {checking ? 'Checking...' : 'Check'} <ArrowRight size={16} />
-              </button>
-            </div>
+          <div className="ticket-lookup">
+            <form onSubmit={handleLookup}>
+              <label htmlFor="ticket-lookup-input">Check an existing ticket</label>
+              <div className="tracking-row">
+                <input
+                  id="ticket-lookup-input"
+                  value={lookupInput}
+                  onChange={(e) => setLookupInput(e.target.value)}
+                  placeholder="Paste your ticket reference"
+                  autoComplete="off"
+                  required
+                />
+                <button className="button primary" disabled={checking} type="submit">
+                  {checking ? 'Checking...' : 'Check'} <ArrowRight size={16} />
+                </button>
+              </div>
+            </form>
 
             {lookupError && (
               <p className="error" role="alert">
@@ -156,21 +197,94 @@ export function SupportTicketSection() {
             )}
 
             {lookupResult && (
-              <div className="tracking-result" role="status">
+              <div className="tracking-result ticket-lookup-result" role="status">
                 <small>TICKET STATUS · {lookupResult.category.toUpperCase()}</small>
                 <strong>{TICKET_STATUS_LABELS[lookupResult.status] || lookupResult.status}</strong>
-                <span>
-                  @{lookupResult.username} · {lookupResult.message}
-                </span>
-                {lookupResult.admin_reply && (
-                  <div className="ticket-reply">
-                    <small>SUPPORT REPLY</small>
-                    <p>{lookupResult.admin_reply}</p>
+
+                <div className="ticket-thread">
+                  <div className="ticket-msg ticket-msg-player">
+                    <div className="ticket-msg-meta">
+                      <span>You (@{lookupResult.username})</span>
+                      <time>
+                        {new Date(lookupResult.created_at).toLocaleString('en-NG', {
+                          dateStyle: 'short',
+                          timeStyle: 'short',
+                          timeZone: 'Africa/Lagos',
+                        })}
+                      </time>
+                    </div>
+                    <p>{lookupResult.message}</p>
                   </div>
+
+                  {ticketMessages.length === 0 && lookupResult.admin_reply && (
+                    <div className="ticket-msg ticket-msg-admin">
+                      <div className="ticket-msg-meta">
+                        <span>Admin Support</span>
+                      </div>
+                      <p>{lookupResult.admin_reply}</p>
+                    </div>
+                  )}
+
+                  {ticketMessages.map((msg) => (
+                    <div
+                      key={msg.id}
+                      className={`ticket-msg ${
+                        msg.sender === 'admin' ? 'ticket-msg-admin' : 'ticket-msg-player'
+                      }`}
+                    >
+                      <div className="ticket-msg-meta">
+                        <span>
+                          {msg.sender === 'admin'
+                            ? 'Admin Support'
+                            : `You (@${lookupResult.username})`}
+                        </span>
+                        <time>
+                          {new Date(msg.created_at).toLocaleString('en-NG', {
+                            dateStyle: 'short',
+                            timeStyle: 'short',
+                            timeZone: 'Africa/Lagos',
+                          })}
+                        </time>
+                      </div>
+                      <p>{msg.text}</p>
+                    </div>
+                  ))}
+                </div>
+
+                {lookupResult.status !== 'closed' ? (
+                  <form className="ticket-reply-form" onSubmit={handleSendPlayerReply}>
+                    <textarea
+                      className="ticket-textarea"
+                      rows={2}
+                      maxLength={1500}
+                      value={playerReply}
+                      onChange={(e) => setPlayerReply(e.target.value)}
+                      placeholder="Write a follow-up message to support..."
+                      required
+                    />
+                    {replyError && (
+                      <p className="error" role="alert">
+                        {replyError}
+                      </p>
+                    )}
+                    {replyNotice && <p className="ticket-reply-notice">{replyNotice}</p>}
+                    <button
+                      className="button primary ticket-send-btn"
+                      type="submit"
+                      disabled={sendingReply}
+                    >
+                      <Send size={14} /> {sendingReply ? 'Sending...' : 'Send message'}
+                    </button>
+                  </form>
+                ) : (
+                  <small className="ticket-closed-note">
+                    This ticket is closed. Open a new ticket or message us on WhatsApp if you need
+                    more help.
+                  </small>
                 )}
               </div>
             )}
-          </form>
+          </div>
         </div>
 
         <div className="support-form-panel">

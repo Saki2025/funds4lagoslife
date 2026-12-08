@@ -61,6 +61,11 @@ export interface PromoAvailability {
   drop_no: number;
   spots_left: number;
   next_drop: string;
+  promo_open: boolean;
+  promo_force_open: boolean;
+  promo_drop1_hour: number;
+  promo_drop2_hour: number;
+  promo_next_drop_at: string | null;
 }
 
 export interface PromoClaimRecord {
@@ -72,10 +77,34 @@ export interface PromoClaimRecord {
   status: PromoStatus;
 }
 
+export interface SellConfigState {
+  buying_open: boolean;
+  buying_cycle_id: number;
+  rate_ngn_per_1t: number;
+  min_amount_b: number;
+  recipient_handle: string;
+  status_note: string;
+  promo_open: boolean;
+  promo_force_open: boolean;
+  promo_drop1_hour: number;
+  promo_drop2_hour: number;
+  promo_next_drop_at: string | null;
+}
+
 export interface BuyingTargetState {
   buying_open: boolean;
   target_b: number;
   confirmed_b: number;
+  buying_cycle_id: number;
+  rate_ngn_per_1t: number;
+  min_amount_b: number;
+  recipient_handle: string;
+  status_note: string;
+  promo_open: boolean;
+  promo_force_open: boolean;
+  promo_drop1_hour: number;
+  promo_drop2_hour: number;
+  promo_next_drop_at: string | null;
 }
 
 export interface TransactionHistoryRecord {
@@ -96,9 +125,29 @@ export interface SupportTicketRecord {
   username: string;
   category: string;
   reference: string | null;
-  contact: string;
+  contact?: string;
   message: string;
   status: TicketStatus;
   admin_reply: string | null;
+}
+
+export interface TicketMessageRecord {
+  id: string;
+  ticket_id: string;
+  sender: 'admin' | 'player';
+  text: string;
+  created_at: string;
+}
+
+export type AnnouncementCategory = 'update' | 'promo' | 'rates' | 'alert';
+
+export interface AnnouncementRecord {
+  id: string;
+  title: string;
+  body: string;
+  category: AnnouncementCategory;
+  active: boolean;
+  created_at: string;
+  updated_at: string;
 }
 

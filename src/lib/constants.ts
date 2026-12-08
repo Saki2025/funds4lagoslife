@@ -1,12 +1,13 @@
 import { OrderStatus, SellStatus, TicketStatus } from './types';
 
-export const BANK_NAME = 'KUDA BANK';
-export const BANK_ACCOUNT_NAME = 'NDUKAIHE JOSEPH CHIBUIKE';
-export const BANK_ACCOUNT_NUMBER = '2079009410';
+export const BANK_NAME = 'MONIE POINT';
+export const BANK_ACCOUNT_NAME = 'CHIUIKE JOSEPH NDUKAIHE';
+export const BANK_ACCOUNT_NUMBER = '8115232604';
 export const WHATSAPP_NUMBER = '234811523604';
 export const SELL_RECIPIENT_HANDLE = 'beauty0000213';
 
 export const NIGERIAN_BANKS: string[] = [
+  'Safe Heaven Microfinance Bank',
   'OPay',
   'Kuda Bank',
   'PalmPay',

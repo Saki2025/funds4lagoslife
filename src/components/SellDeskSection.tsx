@@ -4,13 +4,20 @@ import {
   buildWhatsAppUrl,
   cleanUsername,
   formatKobo,
+  formatNgn,
   NIGERIAN_BANKS,
   SELL_RECIPIENT_HANDLE,
   SELL_STATUS_LABELS,
   USERNAME_REGEX,
   UUID_REGEX,
 } from '../lib/constants';
-import { SellRequestRecord } from '../lib/types';
+import {
+  createSellRequest,
+  fetchStorefrontConfig,
+  lookupSellStatus,
+  markSellTransferSent,
+} from '../lib/firestoreApi';
+import { SellConfigState, SellRequestRecord } from '../lib/types';
 
 const SELL_STORAGE_KEY = 'funds_sell_reference';
 
@@ -31,7 +38,7 @@ function setStoredSellRef(ref: string) {
   }
 }
 
-const QUICK_AMOUNTS = [300, 500, 1000, 2000, 3000];
+const BASE_QUICK_AMOUNTS = [300, 500, 1000, 2000, 3000];
 
 export function SellDeskSection() {
   const [username, setUsername] = useState('');
@@ -52,13 +59,27 @@ export function SellDeskSection() {
   const [errorMsg, setErrorMsg] = useState('');
   const [noticeMsg, setNoticeMsg] = useState('');
 
-  const [buyingOpen, setBuyingOpen] = useState<boolean | null>(null);
+  const [sellConfig, setSellConfig] = useState<SellConfigState | null>(null);
   const [availabilityError, setAvailabilityError] = useState(false);
   const [bankDropdownOpen, setBankDropdownOpen] = useState(false);
 
   const bankPickerRef = useRef<HTMLDivElement>(null);
   const refIdRef = useRef(getStoredSellRef());
   const reqSeqRef = useRef(0);
+  const hasEditedAmountRef = useRef(false);
+
+  const buyingOpen = sellConfig ? sellConfig.buying_open : null;
+  const ratePer1T = sellConfig?.rate_ngn_per_1t ?? 2500;
+  const minAmountB = sellConfig?.min_amount_b ?? 300;
+  const recipientHandle = sellConfig?.recipient_handle || SELL_RECIPIENT_HANDLE;
+  const statusNote = sellConfig?.status_note || '';
+  const minPayoutKobo = Math.round((minAmountB * ratePer1T) / 10);
+
+  const quickAmounts = Array.from(
+    new Set([minAmountB, ...BASE_QUICK_AMOUNTS.filter((amt) => amt >= minAmountB)])
+  )
+    .sort((a, b) => a - b)
+    .slice(0, 5);
 
   const filteredBanks = NIGERIAN_BANKS.filter((bank) =>
     bank.toLowerCase().includes(bankName.trim().toLowerCase())
@@ -76,7 +97,8 @@ export function SellDeskSection() {
 
   const parsedAmount = Number(amountInput);
   const validAmount =
-    Number.isInteger(parsedAmount) && parsedAmount >= 300 && parsedAmount <= 1_000_000;
+    Number.isInteger(parsedAmount) && parsedAmount >= minAmountB && parsedAmount <= 1_000_000;
+  const estimatedPayoutKobo = validAmount ? Math.round((parsedAmount * ratePer1T) / 10) : 0;
 
   async function lookupSellRequest(refId: string, silent = false) {
     const trimmed = refId.trim();
@@ -88,22 +110,14 @@ export function SellDeskSection() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const res = await fetch(`/api/sell/${encodeURIComponent(trimmed)}`);
+      const data = await lookupSellStatus(trimmed);
       setLoading(false);
-      if (!res.ok) {
+      if (!data) {
         if (!silent) {
-          setErrorMsg(
-            res.status === 404
-              ? 'No sell request found for that reference.'
-              : 'Could not check your request. Try again.'
-          );
+          setErrorMsg('No sell request found for that reference.');
         }
         return;
       }
-      const data = (await res.json()) as Pick<
-        SellRequestRecord,
-        'id' | 'status' | 'amount_b' | 'payout_kobo'
-      >;
       setActiveSell(data);
       setSellRef(trimmed);
       setLookupInput(trimmed);
@@ -127,20 +141,16 @@ export function SellDeskSection() {
     async function fetchAvailability() {
       const seq = ++reqSeqRef.current;
       try {
-        const res = await fetch('/api/sell/availability');
+        const data = await fetchStorefrontConfig();
         if (!mounted || seq !== reqSeqRef.current) return;
-        if (!res.ok) {
-          setBuyingOpen(null);
-          setAvailabilityError(true);
-          return;
-        }
-        const data = (await res.json()) as { buying_open: boolean };
-        if (!mounted || seq !== reqSeqRef.current) return;
-        setBuyingOpen(data.buying_open);
+        setSellConfig(data);
         setAvailabilityError(false);
+        if (!hasEditedAmountRef.current) {
+          setAmountInput(String(data.min_amount_b));
+        }
       } catch {
         if (!mounted || seq !== reqSeqRef.current) return;
-        setBuyingOpen(null);
+        setSellConfig(null);
         setAvailabilityError(true);
       }
     }
@@ -169,7 +179,9 @@ export function SellDeskSection() {
       return;
     }
     if (!validAmount) {
-      setErrorMsg('Enter a whole number between 300B and 1,000,000B.');
+      setErrorMsg(
+        `Enter a whole number between ${minAmountB.toLocaleString('en-NG')}B and 1,000,000B.`
+      );
       return;
     }
     if (!/^[0-9]{10}$/.test(accountNumber) || accountNumber !== confirmAccountNumber) {
@@ -196,45 +208,37 @@ export function SellDeskSection() {
     setLoading(true);
 
     try {
-      const res = await fetch('/api/sell', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          request_id: requestId,
-          username: cleaned,
-          amount_b: parsedAmount,
-          bank_name: bankName.trim(),
-          account_number: accountNumber,
-          account_name: accountName.trim(),
-        }),
+      const data = await createSellRequest({
+        requestId,
+        username: cleaned,
+        amountB: parsedAmount,
+        bankName: bankName.trim(),
+        accountNumber,
+        accountName: accountName.trim(),
       });
-      const data = await res.json();
       setLoading(false);
-
-      if (res.status === 409 && data.error === 'BUYING_CLOSED') {
+      setActiveSell(data);
+      setAccountNumber('');
+      setConfirmAccountNumber('');
+      setAccountName('');
+      setBankName('');
+    } catch (err) {
+      setLoading(false);
+      if (err instanceof Error && err.message === 'BUYING_CLOSED') {
         reqSeqRef.current++;
-        setBuyingOpen(false);
+        setSellConfig((prev) => (prev ? { ...prev, buying_open: false } : null));
         setAvailabilityError(false);
         setErrorMsg(
           'We are done buying today. No new request was created. If you already have a sell reference, check it below.'
         );
         return;
       }
-
-      if (!res.ok) {
-        setErrorMsg(
-          'We could not confirm that your request was saved. Check its status below using your reference before sending any funds, or retry using the same details.'
-        );
+      if (err instanceof Error && err.message.startsWith('MIN_AMOUNT_')) {
+        const updatedMin = Number(err.message.replace('MIN_AMOUNT_', '')) || minAmountB;
+        setSellConfig((prev) => (prev ? { ...prev, min_amount_b: updatedMin } : prev));
+        setErrorMsg(`Minimum sell amount was updated to ${updatedMin.toLocaleString('en-NG')}B.`);
         return;
       }
-
-      setActiveSell(data);
-      setAccountNumber('');
-      setConfirmAccountNumber('');
-      setAccountName('');
-      setBankName('');
-    } catch {
-      setLoading(false);
       setErrorMsg(
         'We could not confirm that your request was saved. Check its status below using your reference before sending any funds, or retry using the same details.'
       );
@@ -245,16 +249,8 @@ export function SellDeskSection() {
     setLoading(true);
     setErrorMsg('');
     try {
-      const res = await fetch(`/api/sell/${encodeURIComponent(sellRef)}/transfer`, {
-        method: 'POST',
-      });
+      await markSellTransferSent(sellRef);
       setLoading(false);
-      if (!res.ok) {
-        setErrorMsg(
-          'Could not submit the transfer notice. Please retry or contact support with your sell reference.'
-        );
-        return;
-      }
       await lookupSellRequest(sellRef);
       setNoticeMsg('Your notice is saved. We still need to verify the game transfer manually.');
     } catch {
@@ -281,7 +277,8 @@ export function SellDeskSection() {
     setNoticeMsg('');
     setErrorMsg('');
     setUsername('');
-    setAmountInput('300');
+    hasEditedAmountRef.current = false;
+    setAmountInput(String(minAmountB));
     setConfirmedDetails(false);
     refIdRef.current = '';
     setStoredSellRef('');
@@ -309,9 +306,12 @@ export function SellDeskSection() {
           <div className="sell-rate">
             <span>OUR BUYING RATE</span>
             <strong>
-              ₦2,500 <small>per 1T</small>
+              {formatNgn(ratePer1T)} <small>per 1T</small>
             </strong>
-            <p>Minimum 300B · 300B gets ₦750</p>
+            <p>
+              Minimum {minAmountB.toLocaleString('en-NG')}B · {minAmountB.toLocaleString('en-NG')}B
+              gets {formatKobo(minPayoutKobo)}
+            </p>
           </div>
 
           <p className="sell-safety">
@@ -336,9 +336,12 @@ export function SellDeskSection() {
           </div>
 
           {buyingOpen === true && (
-            <div className="buying-open-badge" role="status">
-              <span /> We’re buying game funds
-            </div>
+            <>
+              <div className="buying-open-badge" role="status">
+                <span /> We’re buying game funds
+              </div>
+              {statusNote && <p className="buying-status-note">{statusNote}</p>}
+            </>
           )}
 
           {activeSell ? (
@@ -377,11 +380,11 @@ export function SellDeskSection() {
                 <>
                   <div className="sell-transfer">
                     <small>SEND IN LAGOS LIFE TO</small>
-                    <strong>@{SELL_RECIPIENT_HANDLE}</strong>
+                    <strong>@{recipientHandle}</strong>
                     <button
                       type="button"
                       className="copy"
-                      onClick={() => copyText(SELL_RECIPIENT_HANDLE, 'Username')}
+                      onClick={() => copyText(recipientHandle, 'Username')}
                     >
                       <Copy size={14} /> Copy username
                     </button>
@@ -451,7 +454,10 @@ export function SellDeskSection() {
               {buyingOpen === false ? (
                 <div className="buying-notice" role="status">
                   <strong>We’re done buying today.</strong>
-                  <p>We are not accepting new sell requests right now. Please check back later.</p>
+                  <p>
+                    {statusNote ||
+                      'We are not accepting new sell requests right now. Please check back later.'}
+                  </p>
                 </div>
               ) : buyingOpen === null ? (
                 <div className="buying-notice" role="status">
@@ -482,24 +488,30 @@ export function SellDeskSection() {
                     Amount to sell, in billions (B)
                     <input
                       type="number"
-                      min="300"
+                      min={minAmountB}
                       max="1000000"
                       step="1"
                       required
                       value={amountInput}
-                      onChange={(e) => setAmountInput(e.target.value)}
+                      onChange={(e) => {
+                        hasEditedAmountRef.current = true;
+                        setAmountInput(e.target.value);
+                      }}
                       inputMode="numeric"
                     />
                   </label>
 
                   <div className="sell-choices" aria-label="Quick amounts">
-                    {QUICK_AMOUNTS.map((amt) => (
+                    {quickAmounts.map((amt) => (
                       <button
                         type="button"
                         key={amt}
                         className={amountInput === String(amt) ? 'active' : ''}
                         aria-pressed={amountInput === String(amt)}
-                        onClick={() => setAmountInput(String(amt))}
+                        onClick={() => {
+                          hasEditedAmountRef.current = true;
+                          setAmountInput(String(amt));
+                        }}
                       >
                         {amt >= 1000 ? `${amt / 1000}T` : `${amt}B`}
                       </button>
@@ -508,8 +520,8 @@ export function SellDeskSection() {
 
                   <div className="sell-total">
                     <span>Estimated payout</span>
-                    <strong>{validAmount ? formatKobo(parsedAmount * 250) : 'Enter an amount'}</strong>
-                    <small>At ₦2,500 per 1,000B. Amounts must be whole billions.</small>
+                    <strong>{validAmount ? formatKobo(estimatedPayoutKobo) : 'Enter an amount'}</strong>
+                    <small>At {formatNgn(ratePer1T)} per 1,000B. Amounts must be whole billions.</small>
                   </div>
 
                   <h4>Where should we pay you?</h4>

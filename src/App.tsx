@@ -4,6 +4,8 @@
  */
 
 import { useEffect, useState } from 'react';
+import { ErrorBoundary } from './components/ErrorBoundary';
+import { applyRouteSeo } from './lib/seo';
 import { AdminPage } from './pages/AdminPage';
 import { RefundPolicyPage } from './pages/RefundPolicyPage';
 import { StorefrontPage } from './pages/StorefrontPage';
@@ -21,6 +23,10 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  useEffect(() => {
+    applyRouteSeo(pathname);
+  }, [pathname]);
+
   function navigate(path: string) {
     const normalized = path.replace(/\/$/, '') || '/';
     if (normalized !== pathname) {
@@ -30,13 +36,15 @@ export default function App() {
     }
   }
 
-  if (pathname === '/admin') {
-    return <AdminPage onNavigate={navigate} />;
-  }
-
-  if (pathname === '/refund-policy') {
-    return <RefundPolicyPage onNavigate={navigate} />;
-  }
-
-  return <StorefrontPage onNavigate={navigate} />;
+  return (
+    <ErrorBoundary>
+      {pathname === '/admin' ? (
+        <AdminPage onNavigate={navigate} />
+      ) : pathname === '/refund-policy' ? (
+        <RefundPolicyPage onNavigate={navigate} />
+      ) : (
+        <StorefrontPage onNavigate={navigate} />
+      )}
+    </ErrorBoundary>
+  );
 }

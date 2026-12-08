@@ -1,6 +1,6 @@
 {
   "name": "Funds4LagosLife",
-  "description": "A simple way to buy Lagos Life game funds.",
+  "description": "Buy and sell Lagos Life game funds in Nigeria at verified naira rates. Fast bank transfer checkout, live order tracking, daily drops, and instant support.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

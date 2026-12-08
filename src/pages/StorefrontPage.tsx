@@ -3,15 +3,20 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUpRight,
+  BadgeCheck,
   Banknote,
   ChevronDown,
+  Lock,
+  ShieldCheck,
   Sparkles,
   Wallet,
+  Zap,
 } from 'lucide-react';
 import { BrandMark } from '../components/BrandMark';
 import { DailyDropSection } from '../components/DailyDropSection';
 import { SellDeskSection } from '../components/SellDeskSection';
 import { ShopSection } from '../components/ShopSection';
+import { SiteNotifications } from '../components/SiteNotifications';
 import { SupportTicketSection } from '../components/SupportTicketSection';
 import { TrackOrderSection } from '../components/TrackOrderSection';
 import { buildWhatsAppUrl } from '../lib/constants';
@@ -50,6 +55,7 @@ export function StorefrontPage({ onNavigate }: StorefrontPageProps) {
       </header>
 
       <main>
+        <SiteNotifications />
         <section className="hero wrap">
           <div className="hero-copy">
             <div className="eyebrow">
@@ -108,6 +114,45 @@ export function StorefrontPage({ onNavigate }: StorefrontPageProps) {
           </div>
         </section>
 
+        <section className="trust-strip wrap" aria-label="Verified buyer and seller protection">
+          <div className="trust-item">
+            <span className="trust-icon">
+              <Zap size={18} />
+            </span>
+            <div>
+              <strong>30s – 2 min delivery</strong>
+              <small>Fast crediting once payment is confirmed</small>
+            </div>
+          </div>
+          <div className="trust-item">
+            <span className="trust-icon">
+              <Lock size={18} />
+            </span>
+            <div>
+              <strong>Zero passwords ever</strong>
+              <small>Username-only transfers &amp; payouts</small>
+            </div>
+          </div>
+          <div className="trust-item">
+            <span className="trust-icon">
+              <ShieldCheck size={18} />
+            </span>
+            <div>
+              <strong>Quote-locked rates</strong>
+              <small>Exact naira price locked before bank transfer</small>
+            </div>
+          </div>
+          <div className="trust-item">
+            <span className="trust-icon">
+              <BadgeCheck size={18} />
+            </span>
+            <div>
+              <strong>Live tracking &amp; support</strong>
+              <small>Private order IDs, tickets &amp; WhatsApp desk</small>
+            </div>
+          </div>
+        </section>
+
         <section className="how-section wrap" id="how">
           <div className="section-heading">
             <div>
@@ -139,7 +184,7 @@ export function StorefrontPage({ onNavigate }: StorefrontPageProps) {
                 <span>02 / 03</span>
               </div>
               <h3>Make a transfer</h3>
-              <p>Pay the exact amount to the Kuda Bank account shown at checkout.</p>
+              <p>Pay the exact amount to the MONIE POINT account shown at checkout.</p>
             </div>
 
             <div className="step">
@@ -177,6 +222,18 @@ export function StorefrontPage({ onNavigate }: StorefrontPageProps) {
           <div className="faq-list">
             <details>
               <summary>
+                Is Funds4LagosLife safe and legitimate? <ChevronDown size={18} />
+              </summary>
+              <p>
+                Yes. Every checkout quote locks your exact naira price before you pay, transfers go
+                only to our verified MONIE POINT account, we never ask for your game password or bank
+                PIN, and every order, sell request, and support ticket receives a private reference
+                ID you can track live.
+              </p>
+            </details>
+
+            <details>
+              <summary>
                 What am I buying? <ChevronDown size={18} />
               </summary>
               <p>
@@ -198,6 +255,17 @@ export function StorefrontPage({ onNavigate }: StorefrontPageProps) {
 
             <details>
               <summary>
+                How fast do sell-fund payouts arrive? <ChevronDown size={18} />
+              </summary>
+              <p>
+                Once you send your game funds to the active Sell Desk account and submit your
+                transfer notice, we verify the transfer manually and send naira directly to your
+                selected Nigerian bank account.
+              </p>
+            </details>
+
+            <details>
+              <summary>
                 Is payment confirmed automatically? <ChevronDown size={18} />
               </summary>
               <p>
@@ -211,9 +279,9 @@ export function StorefrontPage({ onNavigate }: StorefrontPageProps) {
                 How do I get help or request a refund? <ChevronDown size={18} />
               </summary>
               <p>
-                Contact us on WhatsApp with your order reference and payment details. If your game
-                funds were delivered, return them so we can confirm receipt and refund you. Refunds
-                usually take 10 to 30 minutes after confirmation.{' '}
+                Contact us on WhatsApp or open a support ticket with your order reference and payment
+                details. If your game funds were delivered, return them so we can confirm receipt
+                and refund you. Refunds usually take 10 to 30 minutes after confirmation.{' '}
                 <a
                   className="support-link"
                   href="/refund-policy"
@@ -252,7 +320,7 @@ export function StorefrontPage({ onNavigate }: StorefrontPageProps) {
         <p>For the life you're building, in the game.</p>
         <div>
           <span>© {new Date().getFullYear()} Funds4LagosLife</span>
-          <span>Independent of Lagos Life.</span>
+          <span>Independent of Lagos Life · Zero-password policy.</span>
           <a href={buildWhatsAppUrl()} target="_blank" rel="noopener noreferrer">
             WhatsApp support ↗
           </a>
